@@ -956,7 +956,7 @@ body{
   <div class="header">
     <button class="close" onclick="closeApp()">×</button>
     <div class="header-title">Alex Kitchen | Обсуждение</div>
-    <button class="menu">Р’В·Р’В·Р’В·</button>
+    <button class="menu">···</button>
   </div>
 
   <div class="toolbar">
@@ -968,7 +968,7 @@ body{
   <div class="chat" id="comments"></div>
 
   <div class="composer">
-    <button class="attach">РІРЉВ</button>
+    <button class="attach">⌘</button>
     <textarea id="text" class="input" placeholder="Сообщение" rows="1"></textarea>
     <button class="send" onclick="sendComment()">↑</button>
   </div>

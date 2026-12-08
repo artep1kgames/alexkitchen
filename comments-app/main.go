@@ -316,6 +316,33 @@ func initDB() {
 	if err != nil {
 		log.Fatalf("Не удалось подготовить таблицу платежей ЮKassa: %v", err)
 	}
+
+	// История складских движений хранит снимки названий и единиц товара.
+	// product_id намеренно не является FK: история переживает удаление товара.
+	_, err = dbPool.Exec(context.Background(), `
+		CREATE TABLE IF NOT EXISTS warehouse_events (
+			id bigserial PRIMARY KEY,
+			movement_type text NOT NULL CHECK (movement_type IN ('in', 'out')),
+			reason text NOT NULL DEFAULT '',
+			created_at timestamptz NOT NULL DEFAULT now()
+		);
+		CREATE TABLE IF NOT EXISTS warehouse_event_items (
+			id bigserial PRIMARY KEY,
+			event_id bigint NOT NULL REFERENCES warehouse_events(id) ON DELETE CASCADE,
+			product_id text NOT NULL,
+			product_name text NOT NULL,
+			section text NOT NULL DEFAULT '',
+			category text NOT NULL DEFAULT '',
+			stock_unit text NOT NULL DEFAULT '',
+			quantity numeric(12,3) NOT NULL CHECK (quantity > 0)
+		);
+		CREATE INDEX IF NOT EXISTS idx_warehouse_events_created_at ON warehouse_events(created_at);
+		CREATE INDEX IF NOT EXISTS idx_warehouse_items_event ON warehouse_event_items(event_id);
+		CREATE INDEX IF NOT EXISTS idx_warehouse_items_product ON warehouse_event_items(product_id);
+	`)
+	if err != nil {
+		log.Fatalf("Не удалось подготовить складские таблицы: %v", err)
+	}
 }
 
 func main() {
@@ -371,6 +398,9 @@ func main() {
 	http.Handle("/api/admin/products/create", requireAdmin(adminCreateProductHandler))
 	http.Handle("/api/admin/products/upload-image", requireAdmin(adminUploadProductImageHandler))
 	http.Handle("/api/admin/products/bulk-update", requireAdmin(adminBulkUpdateProductsHandler))
+	http.Handle("/api/admin/warehouse/movement", requireAdmin(adminWarehouseMovementHandler))
+	http.Handle("/api/admin/warehouse/report", requireAdmin(adminWarehouseReportHandler))
+	http.Handle("/api/admin/warehouse/day", requireAdmin(adminWarehouseDayHandler))
 	http.HandleFunc("/api/catalog/structure", catalogStructureHandler)
 	http.Handle("/api/admin/catalog/structure", requireAdmin(adminCatalogStructureHandler))
 

@@ -1089,6 +1089,14 @@ func parseAdminIDs() []int64 {
 }
 
 func startDailyBroadcast(ctx context.Context, api *maxbot.Api, publicChatID int64) {
+	// Отдельный переключатель отключает только автоматические публикации.
+	// Ручные посты администраторов и остальные функции бота продолжают работать.
+	broadcastEnabled := strings.ToLower(strings.TrimSpace(os.Getenv("BROADCAST_ENABLED")))
+	if broadcastEnabled == "false" || broadcastEnabled == "0" || broadcastEnabled == "no" || broadcastEnabled == "off" {
+		log.Println("Ежедневная рассылка отключена через BROADCAST_ENABLED")
+		return
+	}
+
 	if publicChatID == 0 {
 		log.Println("PUBLIC_CHAT_ID не указан — ежедневная рассылка отключена")
 		return

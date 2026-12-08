@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -298,10 +299,10 @@ button,input,select,textarea{font:inherit}button{border:0;border-radius:4px;padd
 
 /* Single Excel-like grid: header and each product use the same 11 columns. */
 .sheet-scroll{width:100%;overflow-x:auto;border:1px solid #aeb9c8;background:#fff}
-.product-sheet-head,.product{display:grid;grid-template-columns:190px 150px 160px 115px 125px 115px 125px minmax(260px,1.5fr) 180px 105px 125px;min-width:1750px}
+.product-sheet-head,.product{display:grid;grid-template-columns:190px 150px 160px 115px 125px 115px minmax(260px,1.5fr) 180px 105px 125px;min-width:1550px}
 .product-sheet-head{background:#cbd8e8;color:#24354a;font-size:12px;font-weight:700;position:sticky;top:0;z-index:2}
 .product-sheet-head span{padding:9px 8px;border-right:1px solid #aeb9c8;border-bottom:1px solid #aeb9c8}
-#products{min-width:1750px}
+#products{min-width:1550px}
 .product{gap:0;align-items:stretch;margin:0;padding:0;border:0;border-bottom:1px solid #b9c4d2;border-radius:0;box-shadow:none;background:#fff}
 .product:nth-child(even){background:#f5f8fc}
 .product-name{display:none}
@@ -346,6 +347,23 @@ button,input,select,textarea{font:inherit}button{border:0;border-radius:4px;padd
 .catalog-edit-cancel{background:#e9eef4;color:#24354a}
 .catalog-edit-save{background:#286bd6;color:#fff}
 
+#warehousePanel{background:#fff;border:1px solid #bfc9d6;border-radius:5px;padding:16px;margin-bottom:16px}
+.warehouse-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.warehouse-toolbar input{padding:8px;border:1px solid #c4cedb;border-radius:4px}
+.warehouse-toolbar button{background:#286bd6;color:#fff}
+.warehouse-table-wrap{overflow:auto;border:1px solid #bfc9d6}
+.warehouse-table{border-collapse:collapse;min-width:100%;font-size:12px;white-space:nowrap}
+.warehouse-table th,.warehouse-table td{border:1px solid #d5dce5;padding:7px 8px;text-align:center}
+.warehouse-table th{background:#e8eef6;position:sticky;top:0;z-index:1}
+.warehouse-table th:first-child,.warehouse-table td:first-child{text-align:left;position:sticky;left:0;background:#f7f9fc;z-index:2;min-width:220px}
+.warehouse-cell{cursor:pointer;min-width:74px}.warehouse-cell:hover{background:#eaf3ff}
+.warehouse-summary-row td{background:#e8eef6;font-weight:700;border-top:2px solid #8798ad}.warehouse-summary-row td:first-child{background:#dce6f2}
+.wh-in{color:#16834a;font-weight:700}.wh-out{color:#c0392b;font-weight:700}
+.wh-modal{position:fixed;inset:0;z-index:12000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:15px}
+.wh-dialog{background:#fff;border-radius:8px;padding:18px;width:min(760px,100%);max-height:90vh;overflow:auto}
+.wh-dialog h3{margin:0 0 12px}.wh-dialog table{width:100%;border-collapse:collapse}.wh-dialog td,.wh-dialog th{padding:7px;border-bottom:1px solid #e1e5eb;text-align:left}
+.wh-dialog input,.wh-dialog textarea{padding:8px;border:1px solid #c4cedb;border-radius:4px;max-width:100%}.wh-dialog textarea{width:100%;min-height:70px}
+.wh-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.wh-primary{background:#286bd6;color:white}.wh-secondary{background:#e8edf3}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -361,6 +379,7 @@ button,input,select,textarea{font:inherit}button{border:0;border-radius:4px;padd
     <nav id="adminTabs" style="display:flex;gap:8px;margin:0 0 14px">
       <button type="button" data-tab="products" style="background:#286bd6;color:white">Товары</button>
       <button type="button" data-tab="catalog" style="background:#d7e0eb;color:#24354a">Секции и категории</button>
+      <button type="button" data-tab="warehouse" style="background:#d7e0eb;color:#24354a">Отчёт</button>
     </nav>
     <section id="catalogPanel" hidden style="background:#fff;border:1px solid #bfc9d6;border-radius:5px;padding:16px;margin-bottom:16px">
       <h2>Секции и категории каталога</h2>
@@ -373,6 +392,16 @@ button,input,select,textarea{font:inherit}button{border:0;border-radius:4px;padd
       </div>
       <div id="catalogMessage" class="status"></div>
       <div id="catalogSections"></div>
+    </section>
+    <section id="warehousePanel" hidden>
+      <h2>Складской отчёт</h2>
+      <div class="warehouse-toolbar">
+        <label>Месяц: <input id="warehouseMonth" type="month"></label>
+        <button type="button" id="warehouseIn">Приход</button>
+        <button type="button" id="warehouseOut" style="background:#b83232">Уход</button>
+        <span id="warehouseMessage" class="status"></span>
+      </div>
+      <div id="warehouseTable" class="warehouse-table-wrap">Загрузка отчёта...</div>
     </section>
 <main class="container">
     <input id="search" type="search" placeholder="Поиск товара...">
@@ -395,8 +424,6 @@ button,input,select,textarea{font:inherit}button{border:0;border-radius:4px;padd
 			<option value="кг">кг</option>
 			<option value="шт">шт</option>
 		</select>
-
-		<input id="newStock" type="number" min="0" step="0.001" placeholder="Остаток">
 		<select id="newStockUnit">
 			<option value="">Выберите единицу остатка</option>
 			<option value="г">г</option>
@@ -414,7 +441,7 @@ button,input,select,textarea{font:inherit}button{border:0;border-radius:4px;padd
     <div class="sheet-scroll">
       <div class="product-sheet-head" aria-hidden="true">
         <span>Название</span><span>Раздел</span><span>Категория</span><span>Цена</span>
-        <span>Ед. цены</span><span>Остаток</span><span>Ед. остатка</span><span>Описание</span>
+        <span>Ед. цены</span><span>Остаток / ед.</span><span>Описание</span>
         <span>Фото</span><span>Активен</span><span>Действия</span>
       </div>
       <div id="products"></div>
@@ -639,21 +666,12 @@ function renderProducts() {
                 'Выберите единицу цены'
             );
 
-            // Остаток
-            const stock = document.createElement('input');
-            stock.type = 'number';
-            stock.min = '0';
-            stock.max = '999999999.999';
-            stock.step = '0.001';
-            stock.placeholder = 'Не задано';
-            stock.value = product._draftStock ?? product.stock ?? '';
-
-            // Единица остатка
-            const stockUnit = createSelect(
-                stockUnits,
-                product._draftStockUnit ?? product.stock_unit,
-                'Выберите единицу остатка'
-            );
+            // Остаток изменяется только через складские операции.
+            const stock = document.createElement('div');
+            stock.textContent = (product.stock == null ? '—' : product.stock) + ' ' + (product.stock_unit || '');
+            stock.style.padding = '10px 6px';
+            stock.style.fontWeight = '700';
+            stock.style.color = '#344054';
 
             // Описание
             const description = document.createElement('textarea');
@@ -669,8 +687,7 @@ function renderProducts() {
                 createField('Категория', category),
                 createField('Цена', price),
                 createField('Единица цены', priceUnit),
-                createField('Остаток', stock),
-                createField('Единица остатка', stockUnit),
+                createField('Остаток / ед.', stock),
                 createField('Описание', description)
             );
 
@@ -750,13 +767,6 @@ function renderProducts() {
 				product._draftPriceUnit = priceUnit.value;
 			});
 
-			stock.addEventListener('input', () => {
-				product._draftStock = stock.value;
-			});
-
-			stockUnit.addEventListener('change', () => {
-				product._draftStockUnit = stockUnit.value;
-			});
 
 			description.addEventListener('input', () => {
 				product._draftDescription = description.value;
@@ -785,14 +795,6 @@ function renderProducts() {
                     priceValue < 0 ||
                     priceValue > 9999999999.99) {
                     adminNotice('Укажи корректную цену');
-                    return;
-                }
-
-                if (stock.value !== '' &&
-                    (!Number.isFinite(Number(stock.value)) ||
-                        Number(stock.value) < 0 ||
-                        Number(stock.value) > 999999999.999)) {
-                    adminNotice('Укажи корректное количество');
                     return;
                 }
 
@@ -834,8 +836,6 @@ function renderProducts() {
 							category: category.value,
 							price: priceValue,
 							price_unit: priceUnit.value,
-							stock: stock.value === '' ? null : Number(stock.value),
-							stock_unit: stockUnit.value,
 							description: description.value.trim(),
 							active: active.checked,
 							image: imagePath
@@ -851,10 +851,7 @@ function renderProducts() {
                     product.category = category.value;
                     product.price = priceValue;
                     product.price_unit = priceUnit.value;
-                    product.stock = stock.value === ''
-                        ? null
-                        : Number(stock.value);
-                    product.stock_unit = stockUnit.value;
+
                     product.description = description.value.trim();
                     product.active = active.checked;
 
@@ -987,8 +984,6 @@ saveAllButton.addEventListener('click', async () => {
         product._draftCategory !== undefined ||
         product._draftPrice !== undefined ||
         product._draftPriceUnit !== undefined ||
-        product._draftStock !== undefined ||
-        product._draftStockUnit !== undefined ||
         product._draftDescription !== undefined ||
         product._draftActive !== undefined ||
         product._draftImageFile !== undefined
@@ -1014,8 +1009,6 @@ saveAllButton.addEventListener('click', async () => {
         const category = product._draftCategory ?? product.category ?? '';
         const price = product._draftPrice ?? product.price;
         const priceUnit = product._draftPriceUnit ?? product.price_unit ?? '';
-        const stock = product._draftStock ?? product.stock;
-        const stockUnit = product._draftStockUnit ?? product.stock_unit ?? '';
         const description = product._draftDescription ?? product.description ?? '';
         const active = product._draftActive ?? product.active;
 
@@ -1033,13 +1026,6 @@ saveAllButton.addEventListener('click', async () => {
             return;
         }
 
-        if (stock !== null && stock !== undefined && stock !== '' &&
-            (!Number.isFinite(Number(stock)) ||
-                Number(stock) < 0 || Number(stock) > 999999999.999)) {
-            adminNotice('Некорректный остаток у товара: ' + name);
-            return;
-        }
-
         preparedProducts.push({
             product,
             data: {
@@ -1049,10 +1035,6 @@ saveAllButton.addEventListener('click', async () => {
                 category,
                 price: priceValue,
                 price_unit: priceUnit,
-                stock: stock === '' || stock === null || stock === undefined
-                    ? null
-                    : Number(stock),
-                stock_unit: stockUnit,
                 description: description.trim(),
                 active: Boolean(active),
                 image: null
@@ -1112,8 +1094,6 @@ saveAllButton.addEventListener('click', async () => {
             product.category = data.category;
             product.price = data.price;
             product.price_unit = data.price_unit;
-            product.stock = data.stock;
-            product.stock_unit = data.stock_unit;
             product.description = data.description;
             product.active = data.active;
 
@@ -1126,8 +1106,6 @@ saveAllButton.addEventListener('click', async () => {
             delete product._draftCategory;
             delete product._draftPrice;
             delete product._draftPriceUnit;
-            delete product._draftStock;
-            delete product._draftStockUnit;
             delete product._draftDescription;
             delete product._draftActive;
             delete product._draftImageFile;
@@ -1162,21 +1140,14 @@ document.getElementById('createProduct').addEventListener('click', async () => {
     const category = document.getElementById('newCategory').value.trim();
     const price = Number(document.getElementById('newPrice').value);
     const priceUnit = document.getElementById('newPriceUnit').value.trim();
-    const stockInput = document.getElementById('newStock').value;
     const stockUnit = document.getElementById('newStockUnit').value.trim();
     const description = document.getElementById('newDescription').value.trim();
     const imageFile = document.getElementById('newImage').files[0];
 
-    if (!name || !section || !category ||
+    if (!name || !section || !category || !stockUnit ||
         document.getElementById('newPrice').value === '' ||
         !Number.isFinite(price) || price < 0) {
-        message.textContent = 'Заполни название, раздел, категорию и корректную цену';
-        return;
-    }
-
-    if (stockInput !== '' &&
-        (!Number.isFinite(Number(stockInput)) || Number(stockInput) < 0)) {
-        message.textContent = 'Некорректный остаток';
+        message.textContent = 'Заполни название, раздел, категорию, единицу остатка и корректную цену';
         return;
     }
 
@@ -1212,7 +1183,6 @@ document.getElementById('createProduct').addEventListener('click', async () => {
                 category,
                 price,
                 price_unit: priceUnit,
-                stock: stockInput === '' ? null : Number(stockInput),
                 stock_unit: stockUnit,
                 description,
                 image,
@@ -1233,7 +1203,7 @@ document.getElementById('createProduct').addEventListener('click', async () => {
             category,
             price,
             price_unit: priceUnit,
-            stock: stockInput === '' ? null : Number(stockInput),
+            stock: 0,
             stock_unit: stockUnit,
             description,
             image,
@@ -1244,8 +1214,7 @@ document.getElementById('createProduct').addEventListener('click', async () => {
 
         [
             'newName', 'newSection', 'newCategory',
-            'newPrice', 'newPriceUnit', 'newStock',
-            'newStockUnit', 'newDescription', 'newImage'
+            'newPrice', 'newPriceUnit', 'newStockUnit', 'newDescription', 'newImage'
         ].forEach(id => {
             document.getElementById(id).value = '';
         });
@@ -1269,13 +1238,16 @@ const productTabElements = [
 ];
 document.querySelectorAll('#adminTabs button').forEach(btn => btn.addEventListener('click', () => {
   const isCatalog = btn.dataset.tab === 'catalog';
+  const isWarehouse = btn.dataset.tab === 'warehouse';
   catalogPanel.hidden = !isCatalog;
-  productTabElements.forEach(el => { if(el) el.hidden = isCatalog; });
+  document.getElementById('warehousePanel').hidden = !isWarehouse;
+  productTabElements.forEach(el => { if(el) el.hidden = isCatalog || isWarehouse; });
   document.querySelectorAll('#adminTabs button').forEach(b => {
     b.style.background = b===btn ? '#286bd6' : '#d7e0eb';
     b.style.color = b===btn ? 'white' : '#24354a';
   });
   if(isCatalog) loadManagedCatalog();
+  if(isWarehouse) loadWarehouseReport();
 }));
 async function catalogRequest(payload) {
   const res=await fetch('/api/admin/catalog/structure',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -1411,6 +1383,113 @@ document.getElementById('catalogAddSection').addEventListener('click',async()=>{
 });
 
 loadManagedCatalog().then(loadProducts);
+
+
+// Склад: отчёт по всем товарам (включая неактивные) и операции движения.
+const warehouseMonth = document.getElementById('warehouseMonth');
+const nowForWarehouse = new Date();
+warehouseMonth.value = nowForWarehouse.getFullYear() + '-' + String(nowForWarehouse.getMonth()+1).padStart(2,'0');
+let warehouseReport = null;
+function warehouseNumber(value){ return Number(value || 0).toLocaleString('ru-RU',{maximumFractionDigits:3}); }
+async function loadWarehouseReport(){
+ const box=document.getElementById('warehouseTable');
+ box.textContent='Загрузка отчёта...';
+ try{
+  const res=await fetch('/api/admin/warehouse/report?month='+encodeURIComponent(warehouseMonth.value));
+  if(!res.ok) throw new Error(await res.text());
+  warehouseReport=await res.json();
+  renderWarehouseReport();
+ }catch(e){box.textContent='Ошибка загрузки: '+e.message;}
+}
+function renderWarehouseReport(){
+ const box=document.getElementById('warehouseTable');
+ if(!warehouseReport){box.textContent='Нет данных';return;}
+ const days=warehouseReport.days||[]; const rows=warehouseReport.products||[];
+ const table=document.createElement('table');table.className='warehouse-table';
+ const thead=document.createElement('thead');const hr=document.createElement('tr');
+ ['Товар','Раздел / категория','Остаток'].forEach(t=>{const th=document.createElement('th');th.textContent=t;hr.append(th);});
+ days.forEach(d=>{const th=document.createElement('th');th.textContent=d.day;th.title=d.date;hr.append(th);});
+ ['Общий вес за месяц','Цена','Итоговая сумма'].forEach(t=>{const th=document.createElement('th');th.textContent=t;hr.append(th);});
+ thead.append(hr);table.append(thead);
+ const tbody=document.createElement('tbody');
+ const totalsByDay={}; let grandTotal=0;
+ function priceForNetQuantity(p, net){
+  const su=String(p.stock_unit||'').trim().toLowerCase();
+  const pu=String(p.price_unit||'').trim().toLowerCase();
+  const price=Number(p.price||0);
+  if(!Number.isFinite(price)||price<=0) return null;
+  if(su==='кг'){
+   if(pu==='кг') return net*price;
+   if(pu==='100 г') return net*price*10;
+   if(pu==='50 г') return net*price*20;
+  }
+  if(su==='г'){
+   if(pu==='кг') return net*price/1000;
+   if(pu==='100 г') return net*price/100;
+   if(pu==='50 г') return net*price/50;
+  }
+  if(su==='шт' && pu==='шт') return net*price;
+  return null;
+ }
+ function money(v){return Number(v||0).toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽';}
+ function unitGroup(unit){const u=String(unit||'').trim().toLowerCase();return u==='г'||u==='кг'?'кг':u==='шт'?'шт':u||'ед.';}
+ rows.forEach(p=>{
+  const tr=document.createElement('tr');
+  const n=document.createElement('td');n.textContent=p.name+' ('+(p.stock_unit||'ед.')+')';tr.append(n);
+  const c=document.createElement('td');c.textContent=[p.section,p.category].filter(Boolean).join(' / ');tr.append(c);
+  const st=document.createElement('td');st.textContent=(p.stock==null?'—':warehouseNumber(p.stock))+' '+(p.stock_unit||'');tr.append(st);
+  let monthNet=0;
+  days.forEach(d=>{
+   const td=document.createElement('td');td.className='warehouse-cell';const v=(p.days||{})[d.date]||{};
+   const inc=Number(v.in||0),out=Number(v.out||0),net=inc-out;monthNet+=net;
+   const group=unitGroup(p.stock_unit);totalsByDay[d.date]??={};totalsByDay[d.date][group]=(totalsByDay[d.date][group]||0)+(group==='кг'?(p.stock_unit==='г'?net/1000:net):net);
+   td.innerHTML=(inc?'<span class="wh-in">+'+warehouseNumber(inc)+'</span>':'')+(inc&&out?' / ':'')+(out?'<span class="wh-out">−'+warehouseNumber(out)+'</span>':'');
+   if(inc||out){td.addEventListener('click',()=>showWarehouseDay(d.date));td.title='Открыть операции за '+d.date;}
+   tr.append(td);
+  });
+  const netCell=document.createElement('td');netCell.textContent=warehouseNumber(monthNet)+' '+(p.stock_unit||'');tr.append(netCell);
+  const priceCell=document.createElement('td');priceCell.textContent=money(p.price)+' / '+(p.price_unit||'—');tr.append(priceCell);
+  const total=priceForNetQuantity(p,monthNet);const totalCell=document.createElement('td');totalCell.textContent=total===null?'—':money(total);tr.append(totalCell);if(total!==null)grandTotal+=total;
+  tbody.append(tr);
+ });
+ const summary=document.createElement('tr');summary.className='warehouse-summary-row';
+ const label=document.createElement('td');label.textContent='ИТОГО ЗА ДЕНЬ';summary.append(label);
+ const blank=document.createElement('td');blank.textContent='';summary.append(blank);
+ const blankStock=document.createElement('td');blankStock.textContent='';summary.append(blankStock);
+ days.forEach(d=>{const td=document.createElement('td');const vals=totalsByDay[d.date]||{};td.textContent=Object.entries(vals).filter(([,v])=>Math.abs(v)>0.0000001).map(([u,v])=>warehouseNumber(v)+' '+u).join(' / ')||'—';summary.append(td);});
+ const netLabel=document.createElement('td');netLabel.textContent='';summary.append(netLabel);
+ const priceLabel=document.createElement('td');priceLabel.textContent='';summary.append(priceLabel);
+ const sumCell=document.createElement('td');sumCell.textContent=money(grandTotal);sumCell.style.fontWeight='800';summary.append(sumCell);
+ tbody.append(summary);table.append(tbody);box.replaceChildren(table);
+}
+warehouseMonth.addEventListener('change',loadWarehouseReport);
+async function showWarehouseDay(date){
+ try{const res=await fetch('/api/admin/warehouse/day?date='+encodeURIComponent(date));if(!res.ok)throw new Error(await res.text());const data=await res.json();
+  const overlay=document.createElement('div');overlay.className='wh-modal';const dialog=document.createElement('div');dialog.className='wh-dialog';
+  const h=document.createElement('h3');h.textContent='Операции за '+date;dialog.append(h);
+  const table=document.createElement('table');const head=document.createElement('tr');['Время','Тип','Товар','Количество','Причина'].forEach(t=>{const th=document.createElement('th');th.textContent=t;head.append(th);});table.append(head);
+  (data.items||[]).forEach(item=>{const tr=document.createElement('tr');[item.time,item.type==='in'?'Приход':'Уход',item.product_name,warehouseNumber(item.quantity)+' '+item.stock_unit,item.reason||'—'].forEach(t=>{const td=document.createElement('td');td.textContent=t;tr.append(td);});table.append(tr);});dialog.append(table);
+  const actions=document.createElement('div');actions.className='wh-dialog-actions';const close=document.createElement('button');close.className='wh-secondary';close.textContent='Закрыть';close.onclick=()=>overlay.remove();actions.append(close);dialog.append(actions);overlay.append(dialog);overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});document.body.append(overlay);
+ }catch(e){adminNotice('Не удалось загрузить операции: '+e.message);}
+}
+function openWarehouseMovement(type){
+ const overlay=document.createElement('div');overlay.className='wh-modal';const dialog=document.createElement('div');dialog.className='wh-dialog';
+ const h=document.createElement('h3');h.textContent=type==='in'?'Оформить приход':'Оформить уход';dialog.append(h);
+ const dateLabel=document.createElement('label');dateLabel.textContent='Дата операции';dateLabel.style.display='block';dateLabel.style.margin='10px 0';
+ const dateInput=document.createElement('input');dateInput.type='date';dateInput.required=true;dateInput.value=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());dateInput.style.display='block';dateInput.style.marginTop='5px';dateLabel.append(dateInput);dialog.append(dateLabel);
+ const reasonLabel=document.createElement('label');reasonLabel.textContent=type==='out'?'Причина ухода (обязательно)':'Комментарий (необязательно)';reasonLabel.style.display='block';reasonLabel.style.margin='10px 0';
+ const reason=document.createElement('textarea');reason.placeholder=type==='out'?'Например: списание, порча, внутреннее использование':'';reasonLabel.append(reason);dialog.append(reasonLabel);
+ const search=document.createElement('input');search.placeholder='Поиск товара...';search.style.width='100%';search.style.margin='8px 0';dialog.append(search);
+ const table=document.createElement('table');const head=document.createElement('tr');['Товар','Остаток','Количество '+(type==='in'?'к приходу':'к уходу')].forEach(t=>{const th=document.createElement('th');th.textContent=t;head.append(th);});table.append(head);
+ const inputs=[];
+ (products||[]).forEach(p=>{const tr=document.createElement('tr');const name=document.createElement('td');name.textContent=p.name+' ('+(p.stock_unit||'ед.')+')';const stock=document.createElement('td');stock.textContent=(p.stock==null?'—':warehouseNumber(p.stock))+' '+(p.stock_unit||'');const td=document.createElement('td');const input=document.createElement('input');input.type='number';input.min='0';input.step='0.001';input.placeholder='0';input.style.width='110px';td.append(input);tr.append(name,stock,td);table.append(tr);inputs.push({product:p,input,row:tr});});
+ search.addEventListener('input',()=>{const q=search.value.toLowerCase();inputs.forEach(x=>x.row.hidden=!(x.product.name+' '+x.product.section+' '+x.product.category).toLowerCase().includes(q));});dialog.append(table);
+ const actions=document.createElement('div');actions.className='wh-dialog-actions';const cancel=document.createElement('button');cancel.className='wh-secondary';cancel.textContent='Отмена';cancel.onclick=()=>overlay.remove();const save=document.createElement('button');save.className='wh-primary';save.textContent='Провести операцию';
+ save.onclick=async()=>{const items=inputs.map(x=>({product_id:x.product.id,quantity:Number(x.input.value||0)})).filter(x=>x.quantity>0);if(!items.length){adminNotice('Укажи количество хотя бы для одного товара');return;}if(items.some(x=>!Number.isFinite(x.quantity)||x.quantity<=0)){adminNotice('Проверь количество товаров');return;}if(type==='out'&&!reason.value.trim()){adminNotice('Для ухода обязательно укажи причину');return;}if(!dateInput.value){adminNotice('Выбери дату операции');return;}save.disabled=true;save.textContent='Сохранение...';try{const res=await fetch('/api/admin/warehouse/movement',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:type,date:dateInput.value,reason:reason.value.trim(),items:items})});if(!res.ok)throw new Error(await res.text());overlay.remove();await loadProducts();await loadWarehouseReport();document.getElementById('warehouseMessage').textContent=type==='in'?'Приход проведён':'Уход проведён';}catch(e){adminNotice('Ошибка складской операции: '+e.message);save.disabled=false;save.textContent='Провести операцию';}};
+ actions.append(cancel,save);dialog.append(actions);overlay.append(dialog);overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});document.body.append(overlay);
+}
+document.getElementById('warehouseIn').addEventListener('click',()=>openWarehouseMovement('in'));
+document.getElementById('warehouseOut').addEventListener('click',()=>openWarehouseMovement('out'));
 </script>
 </body>
 </html>`
@@ -1740,16 +1819,15 @@ func adminCreateProductHandler(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 
 	var input struct {
-		Section     string          `json:"section"`
-		Category    string          `json:"category"`
-		Name        string          `json:"name"`
-		Price       float64         `json:"price"`
-		PriceUnit   string          `json:"price_unit"`
-		Stock       json.RawMessage `json:"stock"`
-		StockUnit   string          `json:"stock_unit"`
-		Description string          `json:"description"`
-		Image       string          `json:"image"`
-		Active      *bool           `json:"active"`
+		Section     string  `json:"section"`
+		Category    string  `json:"category"`
+		Name        string  `json:"name"`
+		Price       float64 `json:"price"`
+		PriceUnit   string  `json:"price_unit"`
+		StockUnit   string  `json:"stock_unit"`
+		Description string  `json:"description"`
+		Image       string  `json:"image"`
+		Active      *bool   `json:"active"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
@@ -1761,13 +1839,12 @@ func adminCreateProductHandler(w http.ResponseWriter, r *http.Request) {
 	input.Category = strings.TrimSpace(input.Category)
 	input.Name = strings.TrimSpace(input.Name)
 	input.PriceUnit = strings.TrimSpace(input.PriceUnit)
-	input.StockUnit = strings.TrimSpace(input.StockUnit)
 	input.Description = strings.TrimSpace(input.Description)
 	input.Image = strings.TrimSpace(input.Image)
 
 	if input.Section == "" || input.Category == "" || input.Name == "" ||
 		input.Price < 0 || math.IsNaN(input.Price) || math.IsInf(input.Price, 0) ||
-		input.Price > 9999999999.99 || len(input.Stock) == 0 || input.Active == nil {
+		input.Price > 9999999999.99 || input.StockUnit == "" || input.Active == nil {
 		http.Error(w, "invalid product fields", http.StatusBadRequest)
 		return
 	}
@@ -1777,18 +1854,6 @@ func adminCreateProductHandler(w http.ResponseWriter, r *http.Request) {
 		len(input.StockUnit) > 30 || len(input.Description) > 5000 {
 		http.Error(w, "product field is too long", http.StatusBadRequest)
 		return
-	}
-
-	var stockValue interface{}
-
-	if string(input.Stock) != "null" {
-		stock, err := strconv.ParseFloat(string(input.Stock), 64)
-		if err != nil || math.IsNaN(stock) || math.IsInf(stock, 0) ||
-			stock < 0 || stock > 999999999.999 {
-			http.Error(w, "invalid stock value", http.StatusBadRequest)
-			return
-		}
-		stockValue = string(input.Stock)
 	}
 
 	if input.Image != "" &&
@@ -1813,13 +1878,8 @@ func adminCreateProductHandler(w http.ResponseWriter, r *http.Request) {
 		)
 		VALUES (
 			$1, $2, $3, $4, $5, NULLIF($6, ''),
-			$7::numeric, NULLIF($8, ''), $9,
-			CASE
-				WHEN $7::numeric IS NULL THEN NULL
-				WHEN $7::numeric <= 0 THEN 'Нет в наличии'
-				ELSE 'В наличии'
-			END,
-			NULLIF($10, ''), NULLIF($11, '')
+			0, NULLIF($7, ''), $8, 'Нет в наличии',
+			NULLIF($9, ''), NULLIF($10, '')
 		)
 	`
 
@@ -1832,7 +1892,6 @@ func adminCreateProductHandler(w http.ResponseWriter, r *http.Request) {
 		input.Name,
 		input.Price,
 		input.PriceUnit,
-		stockValue,
 		input.StockUnit,
 		*input.Active,
 		input.Description,
@@ -1907,17 +1966,15 @@ func adminUpdateProductHandler(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 
 	var input struct {
-		ID          string          `json:"id"`
-		Section     string          `json:"section"`
-		Category    string          `json:"category"`
-		Name        string          `json:"name"`
-		Price       float64         `json:"price"`
-		PriceUnit   string          `json:"price_unit"`
-		Stock       json.RawMessage `json:"stock"`
-		StockUnit   string          `json:"stock_unit"`
-		Description string          `json:"description"`
-		Active      *bool           `json:"active"`
-		Image       *string         `json:"image"`
+		ID          string  `json:"id"`
+		Section     string  `json:"section"`
+		Category    string  `json:"category"`
+		Name        string  `json:"name"`
+		Price       float64 `json:"price"`
+		PriceUnit   string  `json:"price_unit"`
+		Description string  `json:"description"`
+		Active      *bool   `json:"active"`
+		Image       *string `json:"image"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
@@ -1930,36 +1987,21 @@ func adminUpdateProductHandler(w http.ResponseWriter, r *http.Request) {
 	input.Category = strings.TrimSpace(input.Category)
 	input.Name = strings.TrimSpace(input.Name)
 	input.PriceUnit = strings.TrimSpace(input.PriceUnit)
-	input.StockUnit = strings.TrimSpace(input.StockUnit)
 	input.Description = strings.TrimSpace(input.Description)
 
 	if input.ID == "" || input.Section == "" ||
 		input.Category == "" || input.Name == "" ||
 		input.Price < 0 || math.IsNaN(input.Price) ||
-		math.IsInf(input.Price, 0) || input.Price > 9999999999.99 ||
-		len(input.Stock) == 0 || input.Active == nil {
+		math.IsInf(input.Price, 0) || input.Price > 9999999999.99 || input.Active == nil {
 		http.Error(w, "invalid product fields", http.StatusBadRequest)
 		return
 	}
 
 	if len(input.Section) > 100 || len(input.Category) > 100 ||
 		len(input.Name) > 200 || len(input.PriceUnit) > 30 ||
-		len(input.StockUnit) > 30 || len(input.Description) > 5000 {
+		len(input.Description) > 5000 {
 		http.Error(w, "product field is too long", http.StatusBadRequest)
 		return
-	}
-
-	var stockValue interface{}
-
-	if string(input.Stock) != "null" {
-		stock, err := strconv.ParseFloat(string(input.Stock), 64)
-		if err != nil || math.IsNaN(stock) || math.IsInf(stock, 0) ||
-			stock < 0 || stock > 999999999.999 {
-			http.Error(w, "invalid stock value", http.StatusBadRequest)
-			return
-		}
-
-		stockValue = string(input.Stock)
 	}
 
 	if input.Image != nil {
@@ -1984,16 +2026,9 @@ func adminUpdateProductHandler(w http.ResponseWriter, r *http.Request) {
 			name = $4,
 			price = $5,
 			price_unit = NULLIF($6, ''),
-			stock = $7::numeric,
-			stock_unit = NULLIF($8, ''),
-			description = NULLIF($9, ''),
-			active = $10,
-			image = COALESCE($11, image),
-			status = CASE
-				WHEN $7::numeric IS NULL THEN status
-				WHEN $7::numeric <= 0 THEN 'Нет в наличии'
-				ELSE 'В наличии'
-			END
+			description = NULLIF($7, ''),
+			active = $8,
+			image = COALESCE($9, image)
 		WHERE id = $1
 	`
 
@@ -2006,8 +2041,6 @@ func adminUpdateProductHandler(w http.ResponseWriter, r *http.Request) {
 		input.Name,
 		input.Price,
 		input.PriceUnit,
-		stockValue,
-		input.StockUnit,
 		input.Description,
 		*input.Active,
 		input.Image,
@@ -2159,17 +2192,15 @@ func adminBulkUpdateProductsHandler(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 5<<20)
 
 	var input []struct {
-		ID          string          `json:"id"`
-		Section     string          `json:"section"`
-		Category    string          `json:"category"`
-		Name        string          `json:"name"`
-		Price       float64         `json:"price"`
-		PriceUnit   string          `json:"price_unit"`
-		Stock       json.RawMessage `json:"stock"`
-		StockUnit   string          `json:"stock_unit"`
-		Description string          `json:"description"`
-		Active      *bool           `json:"active"`
-		Image       *string         `json:"image"`
+		ID          string  `json:"id"`
+		Section     string  `json:"section"`
+		Category    string  `json:"category"`
+		Name        string  `json:"name"`
+		Price       float64 `json:"price"`
+		PriceUnit   string  `json:"price_unit"`
+		Description string  `json:"description"`
+		Active      *bool   `json:"active"`
+		Image       *string `json:"image"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
@@ -2197,36 +2228,21 @@ func adminBulkUpdateProductsHandler(w http.ResponseWriter, r *http.Request) {
 		product.Category = strings.TrimSpace(product.Category)
 		product.Name = strings.TrimSpace(product.Name)
 		product.PriceUnit = strings.TrimSpace(product.PriceUnit)
-		product.StockUnit = strings.TrimSpace(product.StockUnit)
 		product.Description = strings.TrimSpace(product.Description)
 
 		if product.ID == "" || product.Section == "" ||
 			product.Category == "" || product.Name == "" ||
 			product.Price < 0 || math.IsNaN(product.Price) ||
-			math.IsInf(product.Price, 0) || product.Price > 9999999999.99 ||
-			len(product.Stock) == 0 || product.Active == nil {
+			math.IsInf(product.Price, 0) || product.Price > 9999999999.99 || product.Active == nil {
 			http.Error(w, "invalid product fields", http.StatusBadRequest)
 			return
 		}
 
 		if len(product.Section) > 100 || len(product.Category) > 100 ||
 			len(product.Name) > 200 || len(product.PriceUnit) > 30 ||
-			len(product.StockUnit) > 30 || len(product.Description) > 5000 {
+			len(product.Description) > 5000 {
 			http.Error(w, "product field is too long", http.StatusBadRequest)
 			return
-		}
-
-		var stockValue interface{}
-
-		if string(product.Stock) != "null" {
-			stock, err := strconv.ParseFloat(string(product.Stock), 64)
-			if err != nil || math.IsNaN(stock) || math.IsInf(stock, 0) ||
-				stock < 0 || stock > 999999999.999 {
-				http.Error(w, "invalid stock value", http.StatusBadRequest)
-				return
-			}
-
-			stockValue = string(product.Stock)
 		}
 
 		if product.Image != nil {
@@ -2251,16 +2267,9 @@ func adminBulkUpdateProductsHandler(w http.ResponseWriter, r *http.Request) {
 				name = $4,
 				price = $5,
 				price_unit = NULLIF($6, ''),
-				stock = $7::numeric,
-				stock_unit = NULLIF($8, ''),
-				description = NULLIF($9, ''),
-				active = $10,
-				image = COALESCE($11, image),
-				status = CASE
-					WHEN $7::numeric IS NULL THEN status
-					WHEN $7::numeric <= 0 THEN 'Нет в наличии'
-					ELSE 'В наличии'
-				END
+				description = NULLIF($7, ''),
+				active = $8,
+				image = COALESCE($9, image)
 			WHERE id = $1
 		`,
 			product.ID,
@@ -2269,8 +2278,6 @@ func adminBulkUpdateProductsHandler(w http.ResponseWriter, r *http.Request) {
 			product.Name,
 			product.Price,
 			product.PriceUnit,
-			stockValue,
-			product.StockUnit,
 			product.Description,
 			*product.Active,
 			product.Image,
@@ -2369,4 +2376,231 @@ func adminUploadProductImageHandler(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]string{
 		"image": "/static/products/uploads/" + filename,
 	})
+}
+
+// adminWarehouseMovementHandler atomically records stock movements and updates stock.
+func adminWarehouseMovementHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	var req struct {
+		Type   string `json:"type"`
+		Date   string `json:"date"`
+		Reason string `json:"reason"`
+		Items  []struct {
+			ProductID string  `json:"product_id"`
+			Quantity  float64 `json:"quantity"`
+		} `json:"items"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid JSON", http.StatusBadRequest)
+		return
+	}
+	req.Type = strings.TrimSpace(req.Type)
+	req.Date = strings.TrimSpace(req.Date)
+	req.Reason = strings.TrimSpace(req.Reason)
+	if req.Type != "in" && req.Type != "out" {
+		http.Error(w, "invalid movement type", http.StatusBadRequest)
+		return
+	}
+	if req.Type == "out" && req.Reason == "" {
+		http.Error(w, "Для ухода обязательно укажите причину", http.StatusBadRequest)
+		return
+	}
+	moscowLocation := time.FixedZone("Europe/Moscow", 3*60*60)
+	movementDate, dateErr := time.ParseInLocation("2006-01-02", req.Date, moscowLocation)
+	if dateErr != nil || movementDate.Format("2006-01-02") != req.Date {
+		http.Error(w, "Укажите корректную дату операции", http.StatusBadRequest)
+		return
+	}
+	nowInMoscow := time.Now().In(moscowLocation)
+	movementDate = time.Date(movementDate.Year(), movementDate.Month(), movementDate.Day(), nowInMoscow.Hour(), nowInMoscow.Minute(), nowInMoscow.Second(), nowInMoscow.Nanosecond(), moscowLocation)
+	if len(req.Reason) > 1000 || len(req.Items) == 0 || len(req.Items) > 500 {
+		http.Error(w, "invalid movement data", http.StatusBadRequest)
+		return
+	}
+	quantities := make(map[string]float64)
+	for _, item := range req.Items {
+		id := strings.TrimSpace(item.ProductID)
+		if id == "" || math.IsNaN(item.Quantity) || math.IsInf(item.Quantity, 0) || item.Quantity <= 0 || item.Quantity > 999999999.999 {
+			http.Error(w, "Некорректный товар или количество", http.StatusBadRequest)
+			return
+		}
+		quantities[id] += item.Quantity
+	}
+	ctx := r.Context()
+	tx, err := dbPool.Begin(ctx)
+	if err != nil {
+		http.Error(w, "database error", http.StatusInternalServerError)
+		return
+	}
+	defer tx.Rollback(ctx)
+	type productSnapshot struct {
+		name, section, category, unit string
+		stock                         float64
+		stockNull                     bool
+	}
+	snapshots := make(map[string]productSnapshot, len(quantities))
+	ids := make([]string, 0, len(quantities))
+	for id := range quantities {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		var p productSnapshot
+		var stock *float64
+		err = tx.QueryRow(ctx, `SELECT name, COALESCE(section,''), COALESCE(category,''), COALESCE(stock_unit,''), stock FROM products WHERE id=$1 FOR UPDATE`, id).Scan(&p.name, &p.section, &p.category, &p.unit, &stock)
+		if err != nil {
+			http.Error(w, "Товар не найден: "+id, http.StatusNotFound)
+			return
+		}
+		if stock == nil {
+			p.stockNull = true
+		} else {
+			p.stock = *stock
+		}
+		if req.Type == "out" {
+			var reserved float64
+			err = tx.QueryRow(ctx, `SELECT COALESCE(SUM(quantity),0) FROM cart_reservations WHERE product_id=$1 AND (status='confirmed' OR (status='active' AND expires_at>now()))`, id).Scan(&reserved)
+			if err != nil {
+				http.Error(w, "database error", http.StatusInternalServerError)
+				return
+			}
+			if quantities[id] > p.stock-reserved+0.0000001 {
+				http.Error(w, "Недостаточно свободного остатка товара «"+p.name+"». Доступно: "+strconv.FormatFloat(math.Max(0, p.stock-reserved), 'f', 3, 64)+" "+p.unit, http.StatusConflict)
+				return
+			}
+		}
+		snapshots[id] = p
+	}
+	var eventID int64
+	err = tx.QueryRow(ctx, `INSERT INTO warehouse_events(movement_type,reason,created_at) VALUES($1,$2,$3) RETURNING id`, req.Type, req.Reason, movementDate).Scan(&eventID)
+	if err != nil {
+		http.Error(w, "database error", http.StatusInternalServerError)
+		return
+	}
+	for _, id := range ids {
+		p := snapshots[id]
+		qty := quantities[id]
+		_, err = tx.Exec(ctx, `INSERT INTO warehouse_event_items(event_id,product_id,product_name,section,category,stock_unit,quantity) VALUES($1,$2,$3,$4,$5,$6,$7)`, eventID, id, p.name, p.section, p.category, p.unit, qty)
+		if err != nil {
+			http.Error(w, "Не удалось сохранить историю движения", http.StatusInternalServerError)
+			return
+		}
+		var update string
+		if req.Type == "in" {
+			update = `UPDATE products SET stock=COALESCE(stock,0)+$2, status=CASE WHEN COALESCE(stock,0)+$2<=0 THEN 'Нет в наличии' ELSE 'В наличии' END WHERE id=$1`
+		} else {
+			update = `UPDATE products SET stock=GREATEST(COALESCE(stock,0)-$2,0), status=CASE WHEN GREATEST(COALESCE(stock,0)-$2,0)<=0 THEN 'Нет в наличии' ELSE 'В наличии' END WHERE id=$1`
+		}
+		if _, err = tx.Exec(ctx, update, id, qty); err != nil {
+			http.Error(w, "Не удалось обновить остаток", http.StatusInternalServerError)
+			return
+		}
+	}
+	if err = tx.Commit(ctx); err != nil {
+		http.Error(w, "database commit failed", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "event_id": eventID, "items": len(ids)})
+}
+
+func adminWarehouseReportHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	month := strings.TrimSpace(r.URL.Query().Get("month"))
+	start, err := time.Parse("2006-01", month)
+	if err != nil {
+		http.Error(w, "month must be YYYY-MM", http.StatusBadRequest)
+		return
+	}
+	end := start.AddDate(0, 1, 0)
+	type dayColumn struct {
+		Date string `json:"date"`
+		Day  int    `json:"day"`
+	}
+	days := make([]dayColumn, 0, start.AddDate(0, 1, 0).Day())
+	for d := start; d.Before(end); d = d.AddDate(0, 0, 1) {
+		days = append(days, dayColumn{Date: d.Format("2006-01-02"), Day: d.Day()})
+	}
+	rows, err := dbPool.Query(r.Context(), `SELECT p.id,p.name,COALESCE(p.section,''),COALESCE(p.category,''),p.stock,COALESCE(p.stock_unit,''),COALESCE(p.price,0)::double precision,COALESCE(p.price_unit,''),COALESCE(m.day_totals,'{}'::json) FROM products p LEFT JOIN LATERAL (SELECT json_object_agg(day_key,totals) day_totals FROM (SELECT to_char(e.created_at AT TIME ZONE 'Europe/Moscow','YYYY-MM-DD') day_key,json_build_object('in',SUM(CASE WHEN e.movement_type='in' THEN i.quantity ELSE 0 END),'out',SUM(CASE WHEN e.movement_type='out' THEN i.quantity ELSE 0 END)) totals FROM warehouse_event_items i JOIN warehouse_events e ON e.id=i.event_id WHERE i.product_id=p.id AND e.created_at >= $1 AND e.created_at < $2 GROUP BY 1) x) m ON true ORDER BY p.section,p.category,p.name,p.id`, start.Add(-3*time.Hour), end.Add(-3*time.Hour))
+	if err != nil {
+		http.Error(w, "database error", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+	type productRow struct {
+		ID        string          `json:"id"`
+		Name      string          `json:"name"`
+		Section   string          `json:"section"`
+		Category  string          `json:"category"`
+		Stock     *float64        `json:"stock"`
+		StockUnit string          `json:"stock_unit"`
+		Price     float64         `json:"price"`
+		PriceUnit string          `json:"price_unit"`
+		Days      json.RawMessage `json:"days"`
+	}
+	products := make([]productRow, 0)
+	for rows.Next() {
+		var p productRow
+		if err := rows.Scan(&p.ID, &p.Name, &p.Section, &p.Category, &p.Stock, &p.StockUnit, &p.Price, &p.PriceUnit, &p.Days); err != nil {
+			http.Error(w, "database error", 500)
+			return
+		}
+		products = append(products, p)
+	}
+	if rows.Err() != nil {
+		http.Error(w, "database error", 500)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"month": month, "days": days, "products": products})
+}
+
+func adminWarehouseDayHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	date := strings.TrimSpace(r.URL.Query().Get("date"))
+	day, err := time.Parse("2006-01-02", date)
+	if err != nil {
+		http.Error(w, "date must be YYYY-MM-DD", http.StatusBadRequest)
+		return
+	}
+	next := day.AddDate(0, 0, 1)
+	rows, err := dbPool.Query(r.Context(), `SELECT to_char(e.created_at AT TIME ZONE 'Europe/Moscow','HH24:MI:SS'),e.movement_type,e.reason,i.product_name,i.stock_unit,i.quantity FROM warehouse_events e JOIN warehouse_event_items i ON i.event_id=e.id WHERE e.created_at >= $1 AND e.created_at < $2 ORDER BY e.created_at,e.id,i.id`, day.Add(-3*time.Hour), next.Add(-3*time.Hour))
+	if err != nil {
+		http.Error(w, "database error", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+	type eventItem struct {
+		Time        string  `json:"time"`
+		Type        string  `json:"type"`
+		Reason      string  `json:"reason"`
+		ProductName string  `json:"product_name"`
+		StockUnit   string  `json:"stock_unit"`
+		Quantity    float64 `json:"quantity"`
+	}
+	items := make([]eventItem, 0)
+	for rows.Next() {
+		var x eventItem
+		if err := rows.Scan(&x.Time, &x.Type, &x.Reason, &x.ProductName, &x.StockUnit, &x.Quantity); err != nil {
+			http.Error(w, "database error", 500)
+			return
+		}
+		items = append(items, x)
+	}
+	if rows.Err() != nil {
+		http.Error(w, "database error", 500)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"date": date, "items": items})
 }

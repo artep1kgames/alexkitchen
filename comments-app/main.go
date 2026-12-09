@@ -1589,7 +1589,7 @@ const categories = [
   {id:"meat", icon:"🥩", title:"МЯСО", desc:"Свежее мясо"},
   {id:"delicacies", icon:"🥓", title:"МЯСНЫЕ ДЕЛИКАТЕСЫ", desc:"ВК, сыровяленые и деликатесы к пенному"},
   {id:"semi", icon:"🥟", title:"ПОЛУФАБРИКАТЫ", desc:"Для сковороды и гриля"},
-  {id:"fish", icon:"🐟", title:"РЫБА И МОРЕПРОДУКТЫ", desc:"Рыба и морепродукты"},
+//   {id:"fish", icon:"🐟", title:"РЫБА И МОРЕПРОДУКТЫ", desc:"Рыба и морепродукты"},
   {
     id:"delivery",
     icon:"📍",
@@ -1623,7 +1623,7 @@ async function loadProductsCatalog(){
       "МЯСО": {id:"meat", icon:"🥩", desc:"Свежее мясо"},
       "МЯСНЫЕ ДЕЛИКАТЕСЫ": {id:"delicacies", icon:"🥓", desc:"ВК, сыровяленые и деликатесы к пенному"},
       "ПОЛУФАБРИКАТЫ": {id:"semi", icon:"🥟", desc:"Для сковороды и гриля"},
-      "РЫБА И МОРЕПРОДУКТЫ": {id:"fish", icon:"🐟", desc:"Рыба и морепродукты"}
+    //   "РЫБА И МОРЕПРОДУКТЫ": {id:"fish", icon:"🐟", desc:"Рыба и морепродукты"}
     };
 
     const dynamic = {};
@@ -1882,17 +1882,18 @@ clearExpiredCart();
 setInterval(clearExpiredCart, 1000);
 
 function renderCategories(){
-  const box = document.getElementById("categories");
-  box.innerHTML = "";
-  for(const c of categories){
-    const btn = document.createElement("button");
-    btn.className = "cat";
-    btn.onclick = function(){ openCategory(c.id); };
-    btn.innerHTML =
-      '<div class="icon">' + (String(c.icon).startsWith('/static/') ? '<img src="' + escapeHtml(c.icon) + '">' : '<span class="icon-emoji">' + escapeHtml(c.icon) + '</span>') + '</div>' +
-      '<div class="title' + (c.id === "social" ? ' social-title' : '') + '">' + escapeHtml(c.title) + '</div>' +
-      '<div class="desc">' + escapeHtml(c.desc) + '</div>';
-    box.appendChild(btn);
+	const box = document.getElementById("categories");
+	box.innerHTML = "";
+	for(const c of categories){
+		if(c.id === "delivery" || c.id === "social") continue;
+    	const btn = document.createElement("button");
+    	btn.className = "cat";
+    	btn.onclick = function(){ openCategory(c.id); };
+    	btn.innerHTML =
+    	'<div class="icon">' + (String(c.icon).startsWith('/static/') ? '<img src="' + escapeHtml(c.icon) + '">' : '<span class="icon-emoji">' + escapeHtml(c.icon) + '</span>') + '</div>' +
+    	'<div class="title' + (c.id === "social" ? ' social-title' : '') + '">' + escapeHtml(c.title) + '</div>' +
+    	'<div class="desc">' + escapeHtml(c.desc) + '</div>';
+    	box.appendChild(btn);
   }
 }
 

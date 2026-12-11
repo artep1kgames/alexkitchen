@@ -416,7 +416,7 @@ func sendMessageWithAttachmentRetry(ctx context.Context, api *maxbot.Api, msg *m
 	const maxAttempts = 8
 
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
-		_, err := api.Messages.Send(ctx, msg)
+		err := api.Messages.Send(ctx, msg)
 		if err == nil {
 			if attempt > 1 {
 				log.Printf("Пост успешно опубликован после ожидания обработки вложения, попытка=%d", attempt)

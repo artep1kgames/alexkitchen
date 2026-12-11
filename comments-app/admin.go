@@ -398,7 +398,7 @@ button,input,select,textarea{font:inherit}button{border:0;border-radius:4px;padd
       <div class="warehouse-toolbar">
         <label>Месяц: <input id="warehouseMonth" type="month"></label>
         <button type="button" id="warehouseIn">Приход</button>
-        <button type="button" id="warehouseOut" style="background:#b83232">Уход</button>
+        <button type="button" id="warehouseOut" style="background:#b83232">Расход</button>
         <span id="warehouseMessage" class="status"></span>
       </div>
       <div id="warehouseTable" class="warehouse-table-wrap">Загрузка отчёта...</div>
@@ -1468,24 +1468,24 @@ async function showWarehouseDay(date){
   const overlay=document.createElement('div');overlay.className='wh-modal';const dialog=document.createElement('div');dialog.className='wh-dialog';
   const h=document.createElement('h3');h.textContent='Операции за '+date;dialog.append(h);
   const table=document.createElement('table');const head=document.createElement('tr');['Время','Тип','Товар','Количество','Причина'].forEach(t=>{const th=document.createElement('th');th.textContent=t;head.append(th);});table.append(head);
-  (data.items||[]).forEach(item=>{const tr=document.createElement('tr');[item.time,item.type==='in'?'Приход':'Уход',item.product_name,warehouseNumber(item.quantity)+' '+item.stock_unit,item.reason||'—'].forEach(t=>{const td=document.createElement('td');td.textContent=t;tr.append(td);});table.append(tr);});dialog.append(table);
+  (data.items||[]).forEach(item=>{const tr=document.createElement('tr');[item.time,item.type==='in'?'Приход':'Расход',item.product_name,warehouseNumber(item.quantity)+' '+item.stock_unit,item.reason||'—'].forEach(t=>{const td=document.createElement('td');td.textContent=t;tr.append(td);});table.append(tr);});dialog.append(table);
   const actions=document.createElement('div');actions.className='wh-dialog-actions';const close=document.createElement('button');close.className='wh-secondary';close.textContent='Закрыть';close.onclick=()=>overlay.remove();actions.append(close);dialog.append(actions);overlay.append(dialog);overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});document.body.append(overlay);
  }catch(e){adminNotice('Не удалось загрузить операции: '+e.message);}
 }
 function openWarehouseMovement(type){
  const overlay=document.createElement('div');overlay.className='wh-modal';const dialog=document.createElement('div');dialog.className='wh-dialog';
- const h=document.createElement('h3');h.textContent=type==='in'?'Оформить приход':'Оформить уход';dialog.append(h);
+ const h=document.createElement('h3');h.textContent=type==='in'?'Оформить приход':'Оформить расход';dialog.append(h);
  const dateLabel=document.createElement('label');dateLabel.textContent='Дата операции';dateLabel.style.display='block';dateLabel.style.margin='10px 0';
  const dateInput=document.createElement('input');dateInput.type='date';dateInput.required=true;dateInput.value=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());dateInput.style.display='block';dateInput.style.marginTop='5px';dateLabel.append(dateInput);dialog.append(dateLabel);
- const reasonLabel=document.createElement('label');reasonLabel.textContent=type==='out'?'Причина ухода (обязательно)':'Комментарий (необязательно)';reasonLabel.style.display='block';reasonLabel.style.margin='10px 0';
+ const reasonLabel=document.createElement('label');reasonLabel.textContent=type==='out'?'Причина расхода (обязательно)':'Комментарий (необязательно)';reasonLabel.style.display='block';reasonLabel.style.margin='10px 0';
  const reason=document.createElement('textarea');reason.placeholder=type==='out'?'Например: списание, порча, внутреннее использование':'';reasonLabel.append(reason);dialog.append(reasonLabel);
  const search=document.createElement('input');search.placeholder='Поиск товара...';search.style.width='100%';search.style.margin='8px 0';dialog.append(search);
- const table=document.createElement('table');const head=document.createElement('tr');['Товар','Остаток','Количество '+(type==='in'?'к приходу':'к уходу')].forEach(t=>{const th=document.createElement('th');th.textContent=t;head.append(th);});table.append(head);
+ const table=document.createElement('table');const head=document.createElement('tr');['Товар','Остаток','Количество '+(type==='in'?'к приходу':'к расходу')].forEach(t=>{const th=document.createElement('th');th.textContent=t;head.append(th);});table.append(head);
  const inputs=[];
  (products||[]).forEach(p=>{const tr=document.createElement('tr');const name=document.createElement('td');name.textContent=p.name+' ('+(p.stock_unit||'ед.')+')';const stock=document.createElement('td');stock.textContent=(p.stock==null?'—':warehouseNumber(p.stock))+' '+(p.stock_unit||'');const td=document.createElement('td');const input=document.createElement('input');input.type='number';input.min='0';input.step='0.001';input.placeholder='0';input.style.width='110px';td.append(input);tr.append(name,stock,td);table.append(tr);inputs.push({product:p,input,row:tr});});
  search.addEventListener('input',()=>{const q=search.value.toLowerCase();inputs.forEach(x=>x.row.hidden=!(x.product.name+' '+x.product.section+' '+x.product.category).toLowerCase().includes(q));});dialog.append(table);
  const actions=document.createElement('div');actions.className='wh-dialog-actions';const cancel=document.createElement('button');cancel.className='wh-secondary';cancel.textContent='Отмена';cancel.onclick=()=>overlay.remove();const save=document.createElement('button');save.className='wh-primary';save.textContent='Провести операцию';
- save.onclick=async()=>{const items=inputs.map(x=>({product_id:x.product.id,quantity:Number(x.input.value||0)})).filter(x=>x.quantity>0);if(!items.length){adminNotice('Укажи количество хотя бы для одного товара');return;}if(items.some(x=>!Number.isFinite(x.quantity)||x.quantity<=0)){adminNotice('Проверь количество товаров');return;}if(type==='out'&&!reason.value.trim()){adminNotice('Для ухода обязательно укажи причину');return;}if(!dateInput.value){adminNotice('Выбери дату операции');return;}save.disabled=true;save.textContent='Сохранение...';try{const res=await fetch('/api/admin/warehouse/movement',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:type,date:dateInput.value,reason:reason.value.trim(),items:items})});if(!res.ok)throw new Error(await res.text());overlay.remove();await loadProducts();await loadWarehouseReport();document.getElementById('warehouseMessage').textContent=type==='in'?'Приход проведён':'Уход проведён';}catch(e){adminNotice('Ошибка складской операции: '+e.message);save.disabled=false;save.textContent='Провести операцию';}};
+ save.onclick=async()=>{const items=inputs.map(x=>({product_id:x.product.id,quantity:Number(x.input.value||0)})).filter(x=>x.quantity>0);if(!items.length){adminNotice('Укажи количество хотя бы для одного товара');return;}if(items.some(x=>!Number.isFinite(x.quantity)||x.quantity<=0)){adminNotice('Проверь количество товаров');return;}if(type==='out'&&!reason.value.trim()){adminNotice('Для расхода обязательно укажи причину');return;}if(!dateInput.value){adminNotice('Выбери дату операции');return;}save.disabled=true;save.textContent='Сохранение...';try{const res=await fetch('/api/admin/warehouse/movement',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:type,date:dateInput.value,reason:reason.value.trim(),items:items})});if(!res.ok)throw new Error(await res.text());overlay.remove();await loadProducts();await loadWarehouseReport();document.getElementById('warehouseMessage').textContent=type==='in'?'Приход проведён':'Расход проведён';}catch(e){adminNotice('Ошибка складской операции: '+e.message);save.disabled=false;save.textContent='Провести операцию';}};
  actions.append(cancel,save);dialog.append(actions);overlay.append(dialog);overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});document.body.append(overlay);
 }
 document.getElementById('warehouseIn').addEventListener('click',()=>openWarehouseMovement('in'));
@@ -2406,7 +2406,7 @@ func adminWarehouseMovementHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Type == "out" && req.Reason == "" {
-		http.Error(w, "Для ухода обязательно укажите причину", http.StatusBadRequest)
+		http.Error(w, "Для расхода обязательно укажите причину", http.StatusBadRequest)
 		return
 	}
 	moscowLocation := time.FixedZone("Europe/Moscow", 3*60*60)

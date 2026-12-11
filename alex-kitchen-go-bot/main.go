@@ -400,13 +400,61 @@ func sendPricePostToChannel(ctx context.Context, api *maxbot.Api, chatID int64, 
 		msg = addMessageMediaFromSource(ctx, api, msg, sourceMessage[0])
 	}
 
-	if err := api.Messages.Send(ctx, msg); err != nil {
+	if err := sendMessageWithAttachmentRetry(ctx, api, msg); err != nil {
 		log.Printf("Ошибка публикации поста в канал chat_id=%d: %v", chatID, err)
 		return false
 	}
 
 	log.Printf("price post sent to public chat_id=%d post_id=%s comments=%s", chatID, postID, discussionLink)
 	return true
+}
+
+// sendMessageWithAttachmentRetry повторяет отправку, если MAX ещё обрабатывает вложение.
+// Ошибку attachment.not.ready MAX возвращает, когда видео/медиа ещё не готово.
+func sendMessageWithAttachmentRetry(ctx context.Context, api *maxbot.Api, msg *maxbot.Message) error {
+	delay := 2 * time.Second
+	const maxAttempts = 8
+
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		_, err := api.Messages.Send(ctx, msg)
+		if err == nil {
+			if attempt > 1 {
+				log.Printf("Пост успешно опубликован после ожидания обработки вложения, попытка=%d", attempt)
+			}
+			return nil
+		}
+
+		// Повторяем только эту конкретную ошибку MAX. Остальные ошибки
+		// (права, неверный канал, ограничения и т.п.) сразу возвращаем вызывающему коду.
+		if !strings.Contains(strings.ToLower(err.Error()), "attachment.not.ready") {
+			return err
+		}
+
+		if attempt == maxAttempts {
+			return err
+		}
+
+		log.Printf("Вложение ещё обрабатывается MAX, попытка=%d/%d; следующая попытка через %s: %v", attempt, maxAttempts, delay, err)
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			if !timer.Stop() {
+				select {
+				case <-timer.C:
+				default:
+				}
+			}
+			return ctx.Err()
+		case <-timer.C:
+		}
+
+		delay *= 2
+		if delay > 15*time.Second {
+			delay = 15 * time.Second
+		}
+	}
+
+	return fmt.Errorf("не удалось отправить сообщение после %d попыток", maxAttempts)
 }
 
 func addMessageMediaFromSource(ctx context.Context, api *maxbot.Api, msg *maxbot.Message, source schemes.Message) *maxbot.Message {

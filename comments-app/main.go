@@ -1200,7 +1200,7 @@ body{margin:0;padding:0;background:#f4f5f7;font-family:-apple-system,BlinkMacSys
   min-height:240px;
   background:
     linear-gradient(
-      180deg,
+      66deg,
       rgba(0,0,0,.15) 0%,
       rgba(0,0,0,.35) 55%,
       rgba(0,0,0,.72) 100%
@@ -1578,19 +1578,6 @@ body{margin:0;padding:0;background:#f4f5f7;font-family:-apple-system,BlinkMacSys
     </div>
 
     <div class="banner">
-      <div class="banner-title">Свежайшее мясо и фермерские деликатесы</div>
-      <div class="banner-text">
-        Частный мясной цех Alex Kitchen / proМясо.<br>
-        Свежая продукция напрямую с производства.
-      </div>
-
-      <div style="margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,.12);">
-    <div style="display:flex;flex-direction:column;gap:10px;font-size:16px;font-weight:400;line-height:1.4;">
-      <div>🚚 Доставка по Ногинску, Электростали и Черноголовке</div>
-      <div>📍 Пункты выдачи в наших заведениях</div>
-      <div>⭐ Продукция напрямую от производителя</div>
-    </div>
-  </div>
     </div>
 
     <div class="grid" id="categories"></div>

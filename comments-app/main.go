@@ -1199,12 +1199,6 @@ body{margin:0;padding:0;background:#f4f5f7;font-family:-apple-system,BlinkMacSys
   position:relative;
   min-height:240px;
   background:
-    linear-gradient(
-      66deg,
-      rgba(0,0,0,.15) 0%,
-      rgba(0,0,0,.35) 55%,
-      rgba(0,0,0,.72) 100%
-    ),
     url("/static/products/header-meat.jpg") center 52% / cover no-repeat;
   box-shadow:0 8px 28px rgba(0,0,0,.18);
 }

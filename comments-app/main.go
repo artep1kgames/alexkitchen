@@ -1552,6 +1552,12 @@ body{margin:0;padding:0;background:#f4f5f7;font-family:-apple-system,BlinkMacSys
   overflow:visible !important;
   white-space:normal !important;
 }
+
+@media (max-width: 600px) {
+    .banner {
+        background-position: left 52%;
+    }
+}
 /* === END SHOP FONT FIX === */
 
 </style>

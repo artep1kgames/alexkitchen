@@ -1051,34 +1051,60 @@ function closeApp(){
   }catch(e){}
 }
 
-async function loadComments(){
-  const res = await fetch("/api/comments?post=" + encodeURIComponent(postID));
-  const data = await res.json();
-  const box = document.getElementById("comments");
-  const count = document.getElementById("count");
+let commentsLoading = false;
+let lastCommentsSnapshot = null;
 
-  count.innerText = data ? data.length : 0;
+async function loadComments(scrollToBottom = false){
+  if(commentsLoading) return;
+  commentsLoading = true;
 
-  if(!data || data.length === 0){
-    box.innerHTML = '<div class="empty">Пока нет комментариев.<br>Будьте первым.</div>';
-    return;
+  try{
+    const res = await fetch("/api/comments?post=" + encodeURIComponent(postID));
+    if(!res.ok) throw new Error("Не удалось загрузить комментарии: " + res.status);
+
+    const data = await res.json();
+    const comments = Array.isArray(data) ? data : [];
+    const snapshot = JSON.stringify(comments);
+    const box = document.getElementById("comments");
+    const count = document.getElementById("count");
+
+    count.innerText = comments.length;
+
+    if(snapshot === lastCommentsSnapshot) return;
+
+    const oldScrollTop = box.scrollTop;
+    const wasNearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+
+    if(comments.length === 0){
+      box.innerHTML = '<div class="empty">Пока нет комментариев.<br>Будьте первым.</div>';
+    } else {
+      let html = "";
+      for(const c of comments){
+        const avatar = initials(c.name);
+        html += '<div class="row">';
+        html += '<div class="avatar">' + avatar + '</div>';
+        html += '<div class="bubble">';
+        html += '<div class="name">' + escapeHtml(c.name) + '</div>';
+        html += '<div class="text">' + escapeHtml(c.text) + '</div>';
+        html += '<div class="time">' + escapeHtml(c.created_at || "") + '</div>';
+        html += '</div>';
+        html += '</div>';
+      }
+      box.innerHTML = html;
+    }
+
+    lastCommentsSnapshot = snapshot;
+
+    if(scrollToBottom || wasNearBottom){
+      box.scrollTop = box.scrollHeight;
+    } else {
+      box.scrollTop = oldScrollTop;
+    }
+  } catch(e){
+    console.error(e);
+  } finally {
+    commentsLoading = false;
   }
-
-  let html = "";
-  for(const c of data){
-    const avatar = initials(c.name);
-    html += '<div class="row">';
-    html += '<div class="avatar">' + avatar + '</div>';
-    html += '<div class="bubble">';
-    html += '<div class="name">' + escapeHtml(c.name) + '</div>';
-    html += '<div class="text">' + escapeHtml(c.text) + '</div>';
-    html += '<div class="time">' + escapeHtml(c.created_at || "") + '</div>';
-    html += '</div>';
-    html += '</div>';
-  }
-
-  box.innerHTML = html;
-  box.scrollTop = box.scrollHeight;
 }
 
 async function sendComment(){
@@ -1103,7 +1129,7 @@ async function sendComment(){
 
   input.value = "";
   input.style.height = "44px";
-  await loadComments();
+  await loadComments(true);
 
   try{
     if(window.WebApp && window.WebApp.HapticFeedback){
@@ -1138,8 +1164,8 @@ input.addEventListener("keydown", function(e){
 
 readStartParam();
 readMaxUser();
-loadComments();
-setInterval(loadComments,5000);
+loadComments(true);
+setInterval(() => loadComments(false),5000);
 </script>
 </body>
 </html>`
